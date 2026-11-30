@@ -166,7 +166,8 @@ const DEMO_CFG={money:[{id:'dm1',p:'Prop',d:'2026-11-29',k:'in',a:340000,acc:'TF
 let P='Prop',ACC=null;
 const allT=()=>DEMO?demo():T;
 const mny=()=>DEMO?DEMO_CFG.money:C.money;
-const accOf=a=>{const o=C.acc[a]||{};return{n:o.n||a,firm:o.firm||(P=='Prop'?'Tradeify':'IC Markets'),size:+o.size||50000,tg:o.tg===''||o.tg==null?3000:+o.tg,dd:o.dd===''||o.dd==null?2000:+o.dd}};
+const autoName=a=>{const st=[...new Set(allT().filter(t=>t.account==a).map(t=>String(t.strategy).replace(/_\d{4}$/,'').replace(/_TF$/,'')))].filter(Boolean),d=(String(a).match(/(\d{4})$/)||[])[1]||a;return st.length?st.join('·')+' '+d:d};   // 이름 안 정하면 '전략 끝4자리' (예: MNQ_R 3622)
+const accOf=a=>{const o=C.acc[a]||{};return{n:o.n||autoName(a),firm:o.firm||(P=='Prop'?'Tradeify':'IC Markets'),size:+o.size||50000,tg:o.tg===''||o.tg==null?3000:+o.tg,dd:o.dd===''||o.dd==null?2000:+o.dd}};
 function accList(){const s=new Set(allT().filter(t=>t.platform==P).map(t=>t.account));mny().filter(m=>m.p==P&&m.acc).forEach(m=>s.add(m.acc));Object.keys(C.acc).forEach(a=>{if(C.acc[a].p==P)s.add(a)});return[...s].filter(Boolean).sort()}
 
 /* ================= 그리기 ================= */
