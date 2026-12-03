@@ -101,6 +101,8 @@ header h1 span{color:var(--ac)}
 .spn{flex:1.4;min-width:0}.spn b{display:block;font-size:16px}.spn span{font-size:12px;color:var(--sb)}
 .spw{flex:1;min-width:70px}.spw b{font-size:15px}.spv{text-align:right;min-width:90px}.spv b{font-size:17px}
 .lb{font-size:11px;color:var(--sb)}
+.tr.xo{opacity:.75}.tr .wl.x{background:#eef0f4;color:#8a90a0;font-size:11px}.xt{background:#eef0f4;color:#8a90a0}
+.xbtn{display:flex;align-items:center;gap:10px;width:100%;margin-top:10px;padding:11px 12px;border-radius:12px;background:#f7f9fc;font-size:14px;text-align:left}.xbtn i{width:38px;height:22px;border-radius:12px;background:#d5dbe5;position:relative;flex:none;transition:.15s}.xbtn i:after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.15s}.xbtn.on i{background:#e5484d}.xbtn.on i:after{left:19px}.xbtn small{display:block;color:var(--sb);font-size:11px}
 .kv{font-size:13px;color:var(--sb);display:grid;grid-template-columns:auto 1fr;gap:4px 12px;background:#f7f9fc;border-radius:12px;padding:10px 12px}
 .kv b{color:var(--tx);font-weight:600}
 </style>
@@ -180,26 +182,27 @@ function render(){
  const L=accList();if(ACC!=='*'&&!L.includes(ACC))ACC=L[0]||'*';
  $('#accs').innerHTML=(L.length>1?`<button class="chip ${ACC=='*'?'on':''}" data-a="*">전체</button>`:'')+L.map(a=>`<button class="chip ${ACC==a?'on':''}" data-a="${esc(a)}">${esc(accOf(a).n)}</button>`).join('')+`<button class="chip gear" id="accset" title="계좌 설정">${ACC&&ACC!='*'?'⚙ 계좌 설정':'+ 계좌'}</button>`;
  const tr=allT().filter(t=>t.platform==P&&(ACC=='*'||t.account==ACC)).sort((a,b)=>a.ex-b.ex);
- $('#main').innerHTML=chartCard(tr)+stratTable(tr)+summary(tr)+journal(tr)+moneyCard()+stratCard();
+ $('#main').innerHTML=chartCard(tr)+stratTable(tr.filter(t=>!isX(t)))+summary(tr)+journal(tr)+moneyCard()+stratCard();
 }
 
+const isX=t=>!!C.notes['x:'+t.id];   // 규칙 외 거래: 잔액엔 반영, 승패·전략 성적에선 제외
 function stats(tr){const n=tr.length,w=tr.filter(t=>t.pnl>0).length,sum=tr.reduce((s,t)=>s+t.pnl,0);return{n,w,sum,wr:n?w/n*100:0,avg:n?sum/n:0}}
 
 function summary(tr){
- const s=stats(tr),one=ACC!='*'&&ACC,A=one?accOf(ACC):null;
+ const nx=tr.filter(isX).length,sa=stats(tr),s=stats(tr.filter(t=>!isX(t))),one=ACC!='*'&&ACC,A=one?accOf(ACC):null;
  let bal,balLb;
- if(P=='Prop'){bal=(one?A.size:accList().reduce((t,x)=>t+accOf(x).size,0))+s.sum;balLb='잔액 (시작 + 순익)'}
- else{const last=[...tr].reverse().find(t=>t.balance!=null);const m=mny().filter(x=>x.p=='FX'&&(ACC=='*'||x.acc==ACC)),net=m.reduce((a,x)=>a+(x.k=='in'?x.a:-x.a),0);bal=last&&ACC!='*'?last.balance:net+s.sum;balLb=last&&ACC!='*'?'잔액 (마지막 청산)':'잔액 (입금 + 순익)'}
+ if(P=='Prop'){bal=(one?A.size:accList().reduce((t,x)=>t+accOf(x).size,0))+sa.sum;balLb='잔액 (시작 + 순익)'}
+ else{const last=[...tr].reverse().find(t=>t.balance!=null);const m=mny().filter(x=>x.p=='FX'&&(ACC=='*'||x.acc==ACC)),net=m.reduce((a,x)=>a+(x.k=='in'?x.a:-x.a),0);bal=last&&ACC!='*'?last.balance:net+sa.sum;balLb=last&&ACC!='*'?'잔액 (마지막 청산)':'잔액 (입금 + 순익)'}
  const left=Math.max(0,30-s.n);
  return `<div class="card"><div class="ct">${P=='Prop'?'프랍 요약':'FX 요약'}<small>${one?esc(A.n)+' · '+esc(A.firm)+(P=='Prop'?' '+(A.size/1000)+'K':''):'전체 계좌'}</small></div>
- <div class="hero"><div><div class="lb">누적 순익</div><div class="big ${cls(s.sum)}">${usd(s.sum,1)}</div></div><div style="margin-left:auto;text-align:right"><div class="lb">${balLb}</div><div style="font-size:18px;font-weight:700">${usd(bal)}</div></div></div>
+ <div class="hero"><div><div class="lb">누적 순익${nx?` <span style="color:#8a90a0">(규칙 외 ${nx}건 포함)</span>`:''}</div><div class="big ${cls(sa.sum)}">${usd(sa.sum,1)}</div>${nx?`<div class="lb" style="margin-top:2px">규칙대로 한 거래만 ${usd(s.sum,1)}</div>`:''}</div><div style="margin-left:auto;text-align:right"><div class="lb">${balLb}</div><div style="font-size:18px;font-weight:700">${usd(bal)}</div></div></div>
  <div class="grid">
   <div class="st"><div class="lb">거래 수</div><b>${s.n}회</b></div>
   <div class="st"><div class="lb">승률</div><b>${s.n?s.wr.toFixed(0)+'%':'-'}</b></div>
   <div class="st"><div class="lb">거래당 평균</div><b class="${cls(s.avg)}">${s.n?usd(s.avg,1):'-'}</b></div>
   <div class="st"><div class="lb">승 / 패</div><b>${s.w} / ${s.n-s.w}</b></div>
   <div class="st"><div class="lb">30회 판정까지</div><b>${left?left+'회 남음':'판정 가능'}</b></div>
-  <div class="st"><div class="lb">${P=='Prop'?'청산선까지 여유':'최근 거래'}</div><b>${P=='Prop'&&one?usd0(A.dd+s.sum):tr.length?dShort(sessD(tr[tr.length-1].en)):'-'}</b></div>
+  <div class="st"><div class="lb">${P=='Prop'?'청산선까지 여유':'최근 거래'}</div><b>${P=='Prop'&&one?usd0(A.dd+sa.sum):tr.length?dShort(sessD(tr[tr.length-1].en)):'-'}</b></div>
  </div></div>`}
 
 function stratTable(tr){
@@ -231,7 +234,7 @@ function journal(tr){
  const D=Object.keys(days).sort().reverse();
  return `<div class="card"><div class="ct">매매일지<small>${tr.length}건</small></div>${D.length?D.slice(0,60).map(d=>{const L=days[d],sum=L.reduce((s,t)=>s+t.pnl,0),dn=C.notes['d:'+P+':'+d];
   return `<div class="day"><div class="dh"><b>${dLong(d)}</b><button class="mm" data-dn="${d}">${dn?'메모 수정':'+ 메모'}</button><span class="pl ${cls(sum)}">${usd(sum,1)}</span></div>${dn?`<div class="dnote">${esc(dn)}</div>`:''}
-  ${L.map(t=>{const w=t.pnl>0,tn=C.notes['t:'+t.id];return`<div class="tr" data-t="${esc(t.id)}"><div class="wl ${w?'w':'l'}">${w?'승':'패'}</div><div class="mid"><div class="nm">${esc(shortStrat(t.strategy))}<em class="${t.side=='매수'?'buy':'sell'}">${esc(t.side)}</em></div><div class="sub">${esc(t.symbol)} ${t.qty}${P=='FX'?'랏':'계약'} · ${hm(t.en)}→${hm(t.ex)} · ${esc(t.reason)}${ACC=='*'?' · '+esc(accOf(t.account).n):''}</div>${tn?`<div class="tn">${esc(tn)}</div>`:''}</div><div class="amt ${cls(t.pnl)}">${usd(t.pnl,1)}</div></div>`}).join('')}</div>`}).join(''):'<div class="empty">기록 없음</div>'}</div>`}
+  ${L.map(t=>{const w=t.pnl>0,tn=C.notes['t:'+t.id],x=isX(t);return`<div class="tr${x?' xo':''}" data-t="${esc(t.id)}"><div class="wl ${x?'x':w?'w':'l'}">${x?'제외':w?'승':'패'}</div><div class="mid"><div class="nm">${esc(shortStrat(t.strategy))}<em class="${t.side=='매수'?'buy':'sell'}">${esc(t.side)}</em>${x?'<em class="xt">규칙 외</em>':''}</div><div class="sub">${esc(t.symbol)} ${t.qty}${P=='FX'?'랏':'계약'} · ${hm(t.en)}→${hm(t.ex)} · ${esc(t.reason)}${ACC=='*'?' · '+esc(accOf(t.account).n):''}</div>${tn?`<div class="tn">${esc(tn)}</div>`:''}</div><div class="amt ${cls(t.pnl)}">${usd(t.pnl,1)}</div></div>`}).join('')}</div>`}).join(''):'<div class="empty">기록 없음</div>'}</div>`}
 
 function moneyCard(){
  const cur=P=='Prop'?krw:v=>usd(v);const L=mny().filter(m=>m.p==P&&(P=='FX'||m.k=='in')&&(ACC=='*'||!m.acc||m.acc==ACC)).sort((a,b)=>b.d.localeCompare(a.d));
@@ -249,14 +252,16 @@ const open=h=>{$('#mb').innerHTML=h;$('#md').classList.add('on')},close=()=>$('#
 $('#md').onclick=e=>{if(e.target.id=='md')close()};
 function segInit(id,val,cb){let v=val;const up=()=>$$('#'+id+' button').forEach(b=>b.classList.toggle('on',b.dataset.v==v));$$('#'+id+' button').forEach(b=>b.onclick=()=>{v=b.dataset.v;up();cb&&cb(v)});up();return()=>v}
 
-function noteEdit(key,title,info){
- open(`<h3>${title}</h3>${info||''}<label class="f">메모<textarea id="nt" placeholder="오늘 매매 느낌, 실수, 배운 점…">${esc(C.notes[key]||'')}</textarea></label><div class="btns"><button id="nc">취소</button><button class="pri" id="ns">저장</button></div>`);
- setTimeout(()=>$('#nt').focus(),50);$('#nc').onclick=close;
- $('#ns').onclick=()=>{const v=$('#nt').value.trim();if(v)C.notes[key]=v;else delete C.notes[key];save();close();render()}}
+function noteEdit(key,title,info,xid){
+ let xo=xid?!!C.notes['x:'+xid]:false;
+ open(`<h3>${title}</h3>${info||''}${xid?`<button class="xbtn${xo?' on':''}" id="xb"><i></i><span>규칙 외 거래<small>잔액엔 그대로, 승패·승률·전략 성적에선 빼기</small></span></button>`:''}<label class="f">메모<textarea id="nt" placeholder="오늘 매매 느낌, 실수, 배운 점…">${esc(C.notes[key]||'')}</textarea></label><div class="btns"><button id="nc">취소</button><button class="pri" id="ns">저장</button></div>`);
+ if(xid)$('#xb').onclick=()=>{xo=!xo;$('#xb').classList.toggle('on',xo)};
+ $('#nc').onclick=close;
+ $('#ns').onclick=()=>{const v=$('#nt').value.trim();if(v)C.notes[key]=v;else delete C.notes[key];if(xid){if(xo)C.notes['x:'+xid]='1';else delete C.notes['x:'+xid]}save();close();render()}}
 
 function tradeView(id){const t=allT().find(x=>x.id==id);if(!t)return;
  const info=`<div class="kv"><span>계좌</span><b>${esc(accOf(t.account).n)}</b><span>전략</span><b>${esc(t.strategy)}</b><span>종목</span><b>${esc(t.symbol)} · ${esc(t.side)} ${t.qty}${P=='FX'?'랏':'계약'}</b><span>진입</span><b>${dShort(sessD(t.en))} ${hm(t.en)} · ${t.entryPrice}</b><span>청산</span><b>${hm(t.ex)} · ${t.exitPrice} · ${esc(t.reason)}</b><span>순익</span><b class="${cls(t.pnl)}">${usd(t.pnl,1)}</b>${t.balance!=null?`<span>잔액</span><b>${usd(t.balance)}</b>`:''}</div>`;
- noteEdit('t:'+t.id,(t.pnl>0?'승':'패')+' · '+esc(shortStrat(t.strategy)),info)}
+ noteEdit('t:'+t.id,(t.pnl>0?'승':'패')+' · '+esc(shortStrat(t.strategy)),info,t.id)}
 
 function moneyEdit(id){const o=C.money.find(m=>m.id==id),L=accList();
  open(`<h3>${o?'기록 수정':P=='Prop'?'계좌 비용 추가':'입금·출금 추가'}</h3><div class="seg" id="mk" ${P=='Prop'?'style="display:none"':''}><button data-v="in">입금</button><button data-v="out">출금</button></div>
