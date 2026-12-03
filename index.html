@@ -185,7 +185,8 @@ function render(){
  $('#main').innerHTML=chartCard(tr)+stratTable(tr.filter(t=>!isX(t)))+summary(tr)+journal(tr)+moneyCard()+stratCard();
 }
 
-const isX=t=>!!C.notes['x:'+t.id];   // 규칙 외 거래: 잔액엔 반영, 승패·전략 성적에선 제외
+const autoX=t=>/^자동청산|주간 최소/.test(t.reason||'');   // 전략 밖 청산·주간 최소 거래는 자동으로 규칙 외
+const isX=t=>{const v=C.notes['x:'+t.id];return v=='1'||(v!='0'&&autoX(t))};   // 규칙 외 거래: 잔액엔 반영, 승패·전략 성적에선 제외
 function stats(tr){const n=tr.length,w=tr.filter(t=>t.pnl>0).length,sum=tr.reduce((s,t)=>s+t.pnl,0);return{n,w,sum,wr:n?w/n*100:0,avg:n?sum/n:0}}
 
 function summary(tr){
@@ -253,11 +254,11 @@ $('#md').onclick=e=>{if(e.target.id=='md')close()};
 function segInit(id,val,cb){let v=val;const up=()=>$$('#'+id+' button').forEach(b=>b.classList.toggle('on',b.dataset.v==v));$$('#'+id+' button').forEach(b=>b.onclick=()=>{v=b.dataset.v;up();cb&&cb(v)});up();return()=>v}
 
 function noteEdit(key,title,info,xid){
- let xo=xid?!!C.notes['x:'+xid]:false;
- open(`<h3>${title}</h3>${info||''}${xid?`<button class="xbtn${xo?' on':''}" id="xb"><i></i><span>규칙 외 거래<small>잔액엔 그대로, 승패·승률·전략 성적에선 빼기</small></span></button>`:''}<label class="f">메모<textarea id="nt" placeholder="오늘 매매 느낌, 실수, 배운 점…">${esc(C.notes[key]||'')}</textarea></label><div class="btns"><button id="nc">취소</button><button class="pri" id="ns">저장</button></div>`);
+ const xt=xid?allT().find(x=>x.id==xid):null;let xo=xt?isX(xt):false;
+ open(`<h3>${title}</h3>${info||''}${xid?`<button class="xbtn${xo?' on':''}" id="xb"><i></i><span>규칙 외 거래<small>잔액엔 그대로, 승패·승률·전략 성적에선 빼기${xt&&autoX(xt)?' · 자동으로 켜짐 ('+esc(xt.reason)+')':''}</small></span></button>`:''}<label class="f">메모<textarea id="nt" placeholder="오늘 매매 느낌, 실수, 배운 점…">${esc(C.notes[key]||'')}</textarea></label><div class="btns"><button id="nc">취소</button><button class="pri" id="ns">저장</button></div>`);
  if(xid)$('#xb').onclick=()=>{xo=!xo;$('#xb').classList.toggle('on',xo)};
  $('#nc').onclick=close;
- $('#ns').onclick=()=>{const v=$('#nt').value.trim();if(v)C.notes[key]=v;else delete C.notes[key];if(xid){if(xo)C.notes['x:'+xid]='1';else delete C.notes['x:'+xid]}save();close();render()}}
+ $('#ns').onclick=()=>{const v=$('#nt').value.trim();if(v)C.notes[key]=v;else delete C.notes[key];if(xt){if(xo==autoX(xt))delete C.notes['x:'+xid];else C.notes['x:'+xid]=xo?'1':'0'}save();close();render()}}
 
 function tradeView(id){const t=allT().find(x=>x.id==id);if(!t)return;
  const info=`<div class="kv"><span>계좌</span><b>${esc(accOf(t.account).n)}</b><span>전략</span><b>${esc(t.strategy)}</b><span>종목</span><b>${esc(t.symbol)} · ${esc(t.side)} ${t.qty}${P=='FX'?'랏':'계약'}</b><span>진입</span><b>${dShort(sessD(t.en))} ${hm(t.en)} · ${t.entryPrice}</b><span>청산</span><b>${hm(t.ex)} · ${t.exitPrice} · ${esc(t.reason)}</b><span>순익</span><b class="${cls(t.pnl)}">${usd(t.pnl,1)}</b>${t.balance!=null?`<span>잔액</span><b>${usd(t.balance)}</b>`:''}</div>`;
