@@ -152,7 +152,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 /* ================= 샘플 (로그인 전 미리보기용) ================= */
 function demo(){
  const out=[],base=Date.UTC(2026,10,30,0,0)-9*36e5;let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
- const P=[['TFDY-3622','MNQ_R_3622','MNQ',22,20],['TFDY-6576','MES_V_6576','MES',23,30],['TFDY-6576','MGC_R_6576','MGC',14,0]];
+ const P=[['TDFYSL50247233622','MNQ_R_3622','MNQ',22,20],['TDFYSL50663186576','MES_V_6576','MES',23,30],['TDFYSL50663186576','MGC_R_6576','MGC',14,0]];
  let bal3926=242;
  for(let i=0;i<18;i++){const day=base+i*864e5,wd=new Date(day+9*36e5).getUTCDay();if(wd==0||wd==6)continue;
   P.forEach(([a,s,sym,h,m])=>{if(rnd()<.45)return;const win=rnd()<.5,pnl=win?Math.round(150+rnd()*400):-Math.round(80+rnd()*220),en=day+(h*60+m)*6e4,ex=en+(1+rnd()*5)*36e5,px=sym=='MNQ'?21400+rnd()*300:sym=='MGC'?2650+rnd()*30:6000+rnd()*50,dir=rnd()<.5?1:-1;
@@ -160,7 +160,7 @@ function demo(){
   if(rnd()<.55){const win=rnd()<.55,pnl=win?+(4+rnd()*9).toFixed(2):-+(3+rnd()*7).toFixed(2),en=day+(9*60+5)*6e4,ex=en+20*36e5;bal3926+=pnl;
    out.push({id:'demo'+out.length,platform:'FX',account:'3926',strategy:'XAU_V_3926',symbol:'XAUUSD',side:rnd()<.5?'매수':'매도',qty:.01,entryPrice:2650,exitPrice:2650+pnl,en,ex,pnl,reason:win?'시간 청산':'손절',balance:+bal3926.toFixed(2)})}}
  return out}
-const DEMO_CFG={money:[{id:'dm1',p:'Prop',d:'2026-11-29',k:'in',a:340000,acc:'TFDY-3622',m:'Select 50K'},{id:'dm2',p:'Prop',d:'2026-11-29',k:'in',a:340000,acc:'TFDY-6576',m:'Select 50K'},{id:'dm3',p:'FX',d:'2026-11-02',k:'in',a:200,acc:'3926',m:''}]};
+const DEMO_CFG={money:[{id:'dm1',p:'Prop',d:'2026-11-29',k:'in',a:340000,acc:'TDFYSL50247233622',m:'Select 50K'},{id:'dm2',p:'Prop',d:'2026-11-29',k:'in',a:340000,acc:'TDFYSL50663186576',m:'Select 50K'},{id:'dm3',p:'FX',d:'2026-11-02',k:'in',a:200,acc:'3926',m:''}]};
 
 /* ================= 상태 ================= */
 let P='Prop',ACC=null;
