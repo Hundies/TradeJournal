@@ -135,13 +135,18 @@ const shortStrat=s=>String(s||'').replace(/_TF$/,'');
 
 /* ================= 저장 데이터 =================
  cfg = { acc:{계좌:{n,firm,size,tg,dd}}, money:[{id,p,d,k:'in'|'out',a,acc,m}], strat:[{id,p,n,s:'on'|'cd'|'hd',m}], notes:{'t:거래id'|'d:플랫폼:날짜':메모} } */
-const CFG_V=2;   // 전략 목록 버전: 올리면 저장된 목록도 새 목록으로 바뀜
+const CFG_V=3;   // 전략 목록 버전: 올리면 저장된 목록도 새 목록으로 바뀜
 const STRAT_NOW=[
  {id:'p1',p:'Prop',n:'MNQ_R_3622',s:'on',m:'나스닥 · 3622 · 1계약'},
  {id:'p2',p:'Prop',n:'MES_V_6576',s:'on',m:'S&P · 6576 · 1계약'},
- {id:'p3',p:'Prop',n:'MGC_R_6576',s:'on',m:'금 · 6576 · 1계약'}];
+ {id:'p3',p:'Prop',n:'MGC_R_6576',s:'on',m:'금 · 6576 · 1계약'},
+ {id:'f1',p:'FX',n:'US500_P',s:'on',m:'S&P 눌림 · 9236 · 0.5랏'},
+ {id:'f2',p:'FX',n:'USTEC_N',s:'on',m:'나스닥 노이즈 밴드 · 9236 · 0.2랏'},
+ {id:'f3',p:'FX',n:'USTEC_I',s:'on',m:'나스닥 IBS · 9236 · 0.1랏'},
+ {id:'f4',p:'FX',n:'XAU_V',s:'on',m:'금 변동성 돌파 · 9236 · 0.03랏'},
+ {id:'f5',p:'FX',n:'BTC_B',s:'on',m:'비트코인 볼린저 · 9236 · 0.03랏'}];
 const SEED={v:CFG_V,acc:{},money:[],notes:{},strat:JSON.parse(JSON.stringify(STRAT_NOW))};
-const migrate=c=>{if((c.v||0)<CFG_V){c.strat=JSON.parse(JSON.stringify(STRAT_NOW));c.v=CFG_V;return true}return false};
+const migrate=c=>{const v=c.v||0;if(v>=CFG_V)return false;if(v<2)c.strat=JSON.parse(JSON.stringify(STRAT_NOW));else STRAT_NOW.filter(s=>s.p=='FX').forEach(s=>{if(!c.strat.some(x=>x.p=='FX'&&x.n==s.n))c.strat.push({...s})});c.v=CFG_V;return true};   // v3: 내가 넣은 전략은 그대로 두고 FX 전략 5개만 추가
 let C;try{C=JSON.parse(localStorage.getItem('tj_cfg'))}catch(e){}
 if(!C)C=JSON.parse(JSON.stringify(SEED));
 ['acc','money','strat','notes'].forEach(k=>{if(!C[k])C[k]=SEED[k]});
@@ -155,22 +160,22 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 function demo(){
  const out=[],base=Date.UTC(2026,10,30,0,0)-9*36e5;let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
  const P=[['TDFYSL50247233622','MNQ_R_3622','MNQ',22,20],['TDFYSL50663186576','MES_V_6576','MES',23,30],['TDFYSL50663186576','MGC_R_6576','MGC',14,0]];
- let bal3926=242;
+ let bal3926=1000;
  for(let i=0;i<18;i++){const day=base+i*864e5,wd=new Date(day+9*36e5).getUTCDay();if(wd==0||wd==6)continue;
   P.forEach(([a,s,sym,h,m])=>{if(rnd()<.45)return;const win=rnd()<.5,pnl=win?Math.round(150+rnd()*400):-Math.round(80+rnd()*220),en=day+(h*60+m)*6e4,ex=en+(1+rnd()*5)*36e5,px=sym=='MNQ'?21400+rnd()*300:sym=='MGC'?2650+rnd()*30:6000+rnd()*50,dir=rnd()<.5?1:-1;
    out.push({id:'demo'+out.length,platform:'Prop',account:a,strategy:s,symbol:sym,side:dir>0?'매수':'매도',qty:1,entryPrice:+px.toFixed(2),exitPrice:+(px+dir*(pnl/(sym=='MNQ'?2:sym=='MGC'?10:5))).toFixed(2),en,ex,pnl,reason:win?'익절':'손절'})});
   if(rnd()<.55){const win=rnd()<.55,pnl=win?+(4+rnd()*9).toFixed(2):-+(3+rnd()*7).toFixed(2),en=day+(9*60+5)*6e4,ex=en+20*36e5;bal3926+=pnl;
-   out.push({id:'demo'+out.length,platform:'FX',account:'3926',strategy:'XAU_V_3926',symbol:'XAUUSD',side:rnd()<.5?'매수':'매도',qty:.01,entryPrice:2650,exitPrice:2650+pnl,en,ex,pnl,reason:win?'시간 청산':'손절',balance:+bal3926.toFixed(2)})}}
+   out.push({id:'demo'+out.length,platform:'FX',account:'8139236',strategy:['US500_P','USTEC_N','USTEC_I','XAU_V','BTC_B'][i%5],symbol:['US500','USTEC','USTEC','XAUUSD','BTCUSD'][i%5],side:rnd()<.5?'매수':'매도',qty:[.5,.2,.1,.03,.03][i%5],entryPrice:2650,exitPrice:2650+pnl,en,ex,pnl,reason:win?'시간 청산':'손절',balance:+bal3926.toFixed(2)})}}
  return out}
-const DEMO_CFG={money:[{id:'dm1',p:'Prop',d:'2026-11-29',k:'in',a:340000,acc:'TDFYSL50247233622',m:'Select 50K'},{id:'dm2',p:'Prop',d:'2026-11-29',k:'in',a:340000,acc:'TDFYSL50663186576',m:'Select 50K'},{id:'dm3',p:'FX',d:'2026-11-02',k:'in',a:200,acc:'3926',m:''}]};
+const DEMO_CFG={money:[{id:'dm1',p:'Prop',d:'2026-11-29',k:'in',a:340000,acc:'TDFYSL50247233622',m:'Select 50K'},{id:'dm2',p:'Prop',d:'2026-11-29',k:'in',a:340000,acc:'TDFYSL50663186576',m:'Select 50K'},{id:'dm3',p:'FX',d:'2026-12-07',k:'in',a:1000,acc:'8139236',m:''}]};
 
 /* ================= 상태 ================= */
 let P='Prop',ACC=null;
 const allT=()=>DEMO?demo():T;
 const mny=()=>DEMO?DEMO_CFG.money:C.money;
-const FIXED={'TDFYSL50247233622':{p:'Prop',st:['MNQ_R']},'TDFYSL50663186576':{p:'Prop',st:['MGC_R','MES_V']}};   // Tradeify 계좌 (닌자 계좌 이름 그대로)
+const FIXED={'TDFYSL50247233622':{p:'Prop',st:['MNQ_R']},'TDFYSL50663186576':{p:'Prop',st:['MGC_R','MES_V']},'8139236':{p:'FX',n:'FX 묶음 9236',st:[]}};   // Tradeify 계좌 (닌자 계좌 이름 그대로) · IC FX 계좌 (FX_Journal EA가 보내는 계좌 번호)
 const autoName=a=>{const st=[...new Set(allT().filter(t=>t.account==a).map(t=>String(t.strategy).replace(/_\d{4}$/,'').replace(/_TF$/,'')))].filter(Boolean),d=(String(a).match(/(\d{4})$/)||[])[1]||a;const fx=FIXED[a];const st2=[...new Set((fx?fx.st:[]).concat(st))];return st2.length?st2.join('·')+' '+d:d};   // 이름 안 정하면 '전략 끝4자리' (예: MNQ_R 3622)
-const accOf=a=>{const o=C.acc[a]||{};return{n:o.n||autoName(a),firm:o.firm||(P=='Prop'?'Tradeify':'IC Markets'),size:+o.size||50000,tg:o.tg===''||o.tg==null?3000:+o.tg,dd:o.dd===''||o.dd==null?2000:+o.dd}};
+const accOf=a=>{const o=C.acc[a]||{};return{n:o.n||(FIXED[a]&&FIXED[a].n)||autoName(a),firm:o.firm||(P=='Prop'?'Tradeify':'IC Markets'),size:+o.size||50000,tg:o.tg===''||o.tg==null?3000:+o.tg,dd:o.dd===''||o.dd==null?2000:+o.dd}};
 function accList(){const s=new Set(allT().filter(t=>t.platform==P).map(t=>t.account));mny().filter(m=>m.p==P&&m.acc).forEach(m=>s.add(m.acc));Object.keys(C.acc).forEach(a=>{if(C.acc[a].p==P)s.add(a)});Object.keys(FIXED).forEach(a=>{if(FIXED[a].p==P)s.add(a)});return[...s].filter(Boolean).sort()}
 
 /* ================= 그리기 ================= */
