@@ -131,22 +131,22 @@ const usd0=(v,sg)=>(sg&&v>0?'+':'')+(v<0?'-':'')+'$'+Math.round(Math.abs(v)).toL
 const krw=v=>(v<0?'-':'')+'₩'+Math.round(Math.abs(v)).toLocaleString('ko-KR');
 const cls=v=>v>0?'pos':v<0?'neg':'';
 const todayStr=()=>new Date(Date.now()+9*36e5).toISOString().slice(0,10);
-const shortStrat=s=>String(s||'').replace(/_TF$/,'');
+const shortStrat=s=>String(s||'').replace(/_TF$/,'').replace(/_\d{4}$/,'');   // 12-07: 끝 계좌 4자리도 뗌 (MNQ_R_3622 → MNQ_R)
 
 /* ================= 저장 데이터 =================
  cfg = { acc:{계좌:{n,firm,size,tg,dd}}, money:[{id,p,d,k:'in'|'out',a,acc,m}], strat:[{id,p,n,s:'on'|'cd'|'hd',m}], notes:{'t:거래id'|'d:플랫폼:날짜':메모} } */
-const CFG_V=3;   // 전략 목록 버전: 올리면 저장된 목록도 새 목록으로 바뀜
+const CFG_V=4;   // 전략 목록 버전: 올리면 저장된 목록도 새 목록으로 바뀜
 const STRAT_NOW=[
- {id:'p1',p:'Prop',n:'MNQ_R_3622',s:'on',m:'나스닥 · 3622 · 1계약'},
- {id:'p2',p:'Prop',n:'MES_V_6576',s:'on',m:'S&P · 6576 · 1계약'},
- {id:'p3',p:'Prop',n:'MGC_R_6576',s:'on',m:'금 · 6576 · 1계약'},
+ {id:'p1',p:'Prop',n:'MNQ_R',s:'on',m:'나스닥 · 3622 · 1계약'},
+ {id:'p2',p:'Prop',n:'MES_V',s:'on',m:'S&P · 6576 · 1계약'},
+ {id:'p3',p:'Prop',n:'MGC_R',s:'on',m:'금 · 6576 · 1계약'},
  {id:'f1',p:'FX',n:'US500_P',s:'on',m:'S&P 눌림 · 9236 · 0.5랏'},
  {id:'f2',p:'FX',n:'USTEC_N',s:'on',m:'나스닥 노이즈 밴드 · 9236 · 0.2랏'},
  {id:'f3',p:'FX',n:'USTEC_I',s:'on',m:'나스닥 IBS · 9236 · 0.1랏'},
  {id:'f4',p:'FX',n:'XAU_V',s:'on',m:'금 변동성 돌파 · 9236 · 0.03랏'},
  {id:'f5',p:'FX',n:'BTC_B',s:'on',m:'비트코인 볼린저 · 9236 · 0.03랏'}];
 const SEED={v:CFG_V,acc:{},money:[],notes:{},strat:JSON.parse(JSON.stringify(STRAT_NOW))};
-const migrate=c=>{const v=c.v||0;if(v>=CFG_V)return false;if(v<2)c.strat=JSON.parse(JSON.stringify(STRAT_NOW));else STRAT_NOW.filter(s=>s.p=='FX').forEach(s=>{if(!c.strat.some(x=>x.p=='FX'&&x.n==s.n))c.strat.push({...s})});c.v=CFG_V;return true};   // v3: 내가 넣은 전략은 그대로 두고 FX 전략 5개만 추가
+const migrate=c=>{const v=c.v||0;if(v>=CFG_V)return false;if(v<2)c.strat=JSON.parse(JSON.stringify(STRAT_NOW));else STRAT_NOW.filter(s=>s.p=='FX').forEach(s=>{if(!c.strat.some(x=>x.p=='FX'&&x.n==s.n))c.strat.push({...s})});if(v<4)(c.strat||[]).forEach(x=>{x.n=shortStrat(x.n)});c.v=CFG_V;return true};   // v4: 전략 이름 끝 4자리 뗌   // v3: 내가 넣은 전략은 그대로 두고 FX 전략 5개만 추가
 let C;try{C=JSON.parse(localStorage.getItem('tj_cfg'))}catch(e){}
 if(!C)C=JSON.parse(JSON.stringify(SEED));
 ['acc','money','strat','notes'].forEach(k=>{if(!C[k])C[k]=SEED[k]});
@@ -212,7 +212,7 @@ function summary(tr){
  </div></div>`}
 
 function stratTable(tr){
- const g={};tr.forEach(t=>{(g[t.strategy]=g[t.strategy]||[]).push(t)});const ks=Object.keys(g).sort((a,b)=>stats(g[b]).sum-stats(g[a]).sum);if(!ks.length)return'';
+ const g={};tr.forEach(t=>{const k=shortStrat(t.strategy);(g[k]=g[k]||[]).push(t)});/* 12-07: 옛 이름·새 이름 한 줄로 */const ks=Object.keys(g).sort((a,b)=>stats(g[b]).sum-stats(g[a]).sum);if(!ks.length)return'';
  return `<div class="card"><div class="ct">전략별 성적<small>순익 순</small></div>${ks.map(k=>{const s=stats(g[k]);return`<div class="sp"><div class="spn"><b>${esc(shortStrat(k))}</b><span>${s.n}회 · 승 ${s.w} / 패 ${s.n-s.w}${s.n<30?' · 판정까지 '+(30-s.n)+'회':''}</span></div><div class="spw"><div class="lb">승률</div><b>${s.wr.toFixed(0)}%</b><div class="bar"><i style="width:${s.wr}%;background:${s.wr>=50?'var(--ac)':'var(--loss)'}"></i></div></div><div class="spv"><div class="lb">평균 ${usd0(s.avg,1)}</div><b class="${cls(s.sum)}">${usd(s.sum,1)}</b></div></div>`}).join('')}</div>`}
 
 /* 잔액 차트 (compounding 방식): 날짜 하나에 점 하나, 최근 10개까지, 점 위에 시작 대비 손익 */
