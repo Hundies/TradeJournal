@@ -152,6 +152,7 @@ if(!C)C=JSON.parse(JSON.stringify(SEED));
 ['acc','money','strat','notes'].forEach(k=>{if(!C[k])C[k]=SEED[k]});
 migrate(C);
 let T=[];try{T=JSON.parse(localStorage.getItem('tj_trades'))||[]}catch(e){}
+let BAL=[];try{BAL=JSON.parse(localStorage.getItem('tj_bal'))||[]}catch(e){}   // 12-09: 닌자가 보내는 하루 마감 실제 잔고 (수수료 반영)
 let FBU=null,DEMO=false,syncDoc=null;
 function save(){try{localStorage.setItem('tj_cfg',JSON.stringify(C))}catch(e){}if(FBU&&syncDoc&&!DEMO)syncDoc.set(C).catch(e=>console.log('save',e))}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -222,7 +223,14 @@ function chartCard(tr){
  else base=mny().filter(x=>x.p=='FX'&&(ACC=='*'||x.acc==ACC)).reduce((a,x)=>a+(x.k=='in'?x.a:-x.a),0);
  const days={};tr.forEach(t=>{const d=sessD(t.en||t.ex);days[d]=(days[d]||0)+t.pnl});
  let bal=base,pts=[{lab:'시작',bal:base,pl:0}];
- Object.keys(days).sort().forEach(d=>{bal+=days[d];pts.push({lab:dShort(d),bal,pl:bal-base})});
+ if(P=='Prop'&&!DEMO){   // 12-09: 계좌별로 더하다가 그날 실제 마감 잔고(BAL)가 있으면 그 값으로 맞춤 → 닌자 평가예탁금과 같아짐
+  const accs=one?[ACC]:accList(),per={},da={};accs.forEach(a=>per[a]=accOf(a).size);
+  tr.forEach(t=>{const d=sessD(t.en||t.ex);(da[d]=da[d]||{})[t.account]=(da[d][t.account]||0)+t.pnl});
+  const last={},snap=(a,lo,hi)=>BAL.filter(x=>x.account==a&&x.day>lo&&x.day<=hi).sort((p,q)=>p.day<q.day?-1:1).pop();   // lo < 날짜 <= hi 중 가장 최근 마감 잔고
+  accs.forEach(a=>last[a]='');
+  Object.keys(days).sort().forEach(d=>{accs.forEach(a=>{const b0=snap(a,last[a],d);if(b0&&b0.day<d){per[a]=b0.balance;last[a]=b0.day}per[a]+=(da[d]&&da[d][a])||0;const b=snap(a,last[a],d);if(b&&b.day==d){per[a]=b.balance;last[a]=d}});bal=accs.reduce((s,a)=>s+per[a],0);pts.push({lab:dShort(d),bal,pl:bal-base})});
+  if(pts.length>1){accs.forEach(a=>{const b=snap(a,last[a],'9999');if(b)per[a]=b.balance});bal=accs.reduce((s,a)=>s+per[a],0);const p=pts[pts.length-1];p.bal=bal;p.pl=bal-base}   // 마지막 거래 뒤 마감 잔고가 있으면 마지막 점에 반영
+ }else Object.keys(days).sort().forEach(d=>{bal+=days[d];pts.push({lab:dShort(d),bal,pl:bal-base})});
  if(pts.length>10){const s0=pts[pts.length-10];pts=[{...s0,lab:'이전'},...pts.slice(-9)]}
  const n=pts.length,W=340,pl=24,pr=24,pt=22,PH=140,H0=pt+PH+16,H=H0+6,G='#14a34a',R='#e5484d';
  const all=pts.map(p=>p.bal).concat([base]);let mn=Math.min(...all),mx=Math.max(...all);if(mx==mn){mx+=100;mn-=100}const pd=(mx-mn)*.08;mn-=pd;mx+=pd;
@@ -320,16 +328,17 @@ document.addEventListener('click',e=>{const q=s=>e.target.closest(s);let el;
 (function(){try{
  if(!window.firebase)return;
  firebase.initializeApp({apiKey:"AIzaSyDJaii-KS6ApVIDej1PbPlpHcabuBswwd4",authDomain:"trading-log-aa229.firebaseapp.com",projectId:"trading-log-aa229",storageBucket:"trading-log-aa229.firebasestorage.app",messagingSenderId:"403263992182",appId:"1:403263992182:web:faefbc6308b0960e4c8a57"});
- const au=firebase.auth(),db=firebase.firestore();let u1=null,u2=null;
+ const au=firebase.auth(),db=firebase.firestore();let u1=null,u2=null,u3=null;
  syncDoc=db.collection('app').doc('journal');
  au.getRedirectResult().catch(()=>{});
- au.onAuthStateChanged(u=>{FBU=u;if(u1){u1();u1=null}if(u2){u2();u2=null}
+ au.onAuthStateChanged(u=>{FBU=u;if(u1){u1();u1=null}if(u2){u2();u2=null}if(u3){u3();u3=null}
   DEMO=!u&&!T.length;
   if(u){
    u1=db.collection('trades').orderBy('exitTime','desc').limit(3000).onSnapshot(q=>{
     const ms=v=>v&&v.toMillis?v.toMillis():0;
     T=q.docs.map(d=>{const x=d.data();return{id:d.id,platform:x.platform=='Prop'?'Prop':'FX',account:String(x.account||''),strategy:x.strategy||'',symbol:x.symbol||'',side:x.side||'',qty:+x.qty||0,entryPrice:+x.entryPrice||0,exitPrice:+x.exitPrice||0,en:ms(x.entryTime)||ms(x.exitTime),ex:ms(x.exitTime),pnl:+x.pnl||0,reason:x.reason||'',balance:x.balance!=null?+x.balance:null}});
     try{localStorage.setItem('tj_trades',JSON.stringify(T))}catch(e){}render()},e=>{console.log('trades',e);render()});
+   u3=db.collection('trades').where('kind','==','balance').onSnapshot(q=>{BAL=q.docs.map(d=>{const x=d.data();return{account:String(x.account||''),day:x.day||'',balance:+x.balance||0}});try{localStorage.setItem('tj_bal',JSON.stringify(BAL))}catch(e){}render()},e=>console.log('bal',e));
    u2=syncDoc.onSnapshot(s=>{if(s.exists){const r=s.data();['acc','money','strat','notes'].forEach(k=>{if(r[k])C[k]=r[k]});C.v=r.v||0;if(migrate(C))syncDoc.set(C);try{localStorage.setItem('tj_cfg',JSON.stringify(C))}catch(e){}render()}else syncDoc.set(C)},e=>console.log('cfg',e));
   }
   render()});
