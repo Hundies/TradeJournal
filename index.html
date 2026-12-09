@@ -15,7 +15,12 @@
 html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Malgun Gothic",sans-serif}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 input,select,textarea{font:inherit;color:inherit}
-.wrap{max-width:820px;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) 16px 90px}
+.wrap{margin:0 auto;padding:max(14px,env(safe-area-inset-top)) 24px 60px}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+.colh{display:flex;align-items:baseline;gap:8px;margin:2px 4px 10px}
+.colh b{font-size:18px;letter-spacing:-.3px}
+.colh span{font-size:12px;color:var(--sb)}
+.span2{grid-column:span 2}
 header{display:flex;align-items:center;gap:10px;margin:4px 2px 14px}
 header h1{font-size:22px;margin:0;letter-spacing:-.4px}
 header h1 span{color:var(--ac)}
@@ -111,8 +116,6 @@ header h1 span{color:var(--ac)}
 <div class="wrap">
  <header><h1>Trade <span>Journal</span></h1><div class="today" id="today"></div><button class="login" id="login"><i class="dot" id="ldot"></i><span id="ltx">구글 로그인</span></button></header>
  <div id="banner"></div>
- <div class="tabs" id="tabs"><button data-p="Prop" class="on">프랍</button><button data-p="FX">FX</button></div>
- <div class="chips" id="accs"></div>
  <div id="main"></div>
 </div>
 <div class="md" id="md"><div class="mb" id="mb"></div></div>
@@ -184,11 +187,15 @@ function render(){
  $('#today').textContent=dLong(todayStr());
  $('#ldot').classList.toggle('on',!!FBU);$('#ltx').textContent=FBU?'자동 기록 연결됨':window.firebase?'구글 로그인':'오프라인';
  $('#banner').innerHTML=DEMO?'<div class="banner">지금은 샘플 기록이야. 로그인하면 EA·닌자가 보낸 실제 기록이 자동으로 보여♥</div>':'';
- $$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.p==P));
- const L=accList();if(ACC!=='*'&&!L.includes(ACC))ACC=L[0]||'*';
- $('#accs').innerHTML=(L.length>1?`<button class="chip ${ACC=='*'?'on':''}" data-a="*">전체</button>`:'')+L.map(a=>`<button class="chip ${ACC==a?'on':''}" data-a="${esc(a)}">${esc(accOf(a).n)}</button>`).join('')+`<button class="chip gear" id="accset" title="계좌 설정">${ACC&&ACC!='*'?'⚙ 계좌 설정':'+ 계좌'}</button>`;
- const tr=allT().filter(t=>t.platform==P&&(ACC=='*'||t.account==ACC)).sort((a,b)=>a.ex-b.ex);
- $('#main').innerHTML=chartCard(tr)+stratTable(tr.filter(t=>!isX(t)))+summary(tr)+journal(tr)+moneyCard()+stratCard();
+ const p0=P,a0=ACC;   // 12-10: 계좌 3개를 가로로 나란히 (탭·계좌 버튼 없앰)
+ let h='<div class="cols">';
+ ['TDFYSL50247233622','TDFYSL50663186576','8139236'].forEach(a=>{P=FIXED[a].p;ACC=a;const A=accOf(a);   // 순서: MNQ_R → MGC_R·MES_V → FX
+  const tr=allT().filter(t=>t.platform==P&&t.account==a).sort((x,y)=>x.ex-y.ex);
+  h+=`<div data-col data-p="${P}" data-acc="${esc(a)}"><div class="colh"><b>${esc(A.n)}</b><span>${esc(A.firm)} · ${P=='Prop'?'프랍':'FX'}</span></div>`+chartCard(tr)+summary(tr)+stratTable(tr.filter(t=>!isX(t)))+journal(tr)+moneyCard()+'</div>'});
+ P='Prop';ACC='';h+=`<div class="span2" data-col data-p="Prop" data-acc="">${stratCard()}</div>`;
+ P='FX';h+=`<div data-col data-p="FX" data-acc="">${stratCard()}</div>`;
+ $('#main').innerHTML=h+'</div>';
+ P=p0;ACC=a0;
 }
 
 const autoX=t=>/^자동청산|주간 최소/.test(t.reason||'');   // 전략 밖 청산·주간 최소 거래는 자동으로 규칙 외
@@ -235,13 +242,13 @@ function chartCard(tr){
  const n=pts.length,W=340,pl=24,pr=24,pt=22,PH=140,H0=pt+PH+16,H=H0+6,G='#14a34a',R='#e5484d';
  const all=pts.map(p=>p.bal).concat([base]);let mn=Math.min(...all),mx=Math.max(...all);if(mx==mn){mx+=100;mn-=100}const pd=(mx-mn)*.08;mn-=pd;mx+=pd;
  const X=i=>n==1?W/2:pl+i*(W-pl-pr)/(n-1),Y=v=>pt+(mx-v)*PH/(mx-mn),f=v=>v.toFixed(1);
- let g=`<line x1="0" x2="${W}" y1="${f(Y(base))}" y2="${f(Y(base))}" stroke="#cfd6e2" stroke-width="1" stroke-dasharray="4 3"/><text x="${W-4}" y="${f(Y(base))-4}" text-anchor="end" style="fill:#9aa3b2;font-size:8px">시작 ${usd0(base)}</text>`;
+ let g=`<line x1="0" x2="${W}" y1="${f(Y(base))}" y2="${f(Y(base))}" stroke="#cfd6e2" stroke-width="1" stroke-dasharray="4 3"/>`;   // 12-10: '시작 금액' 글자는 선과 겹쳐서 제목 옆으로 옮김
  pts.forEach((p,i)=>{if(i){const q=pts[i-1],c=(p.bal+q.bal)/2>=base?G:R;g+=`<line x1="${f(X(i-1))}" y1="${f(Y(q.bal))}" x2="${f(X(i))}" y2="${f(Y(p.bal))}" stroke="${c}" stroke-width="2.6" stroke-linecap="round"/>`}});
  pts.forEach((p,i)=>{const c=p.bal>=base?G:R;
   g+=`<circle cx="${f(X(i))}" cy="${f(Y(p.bal))}" r="3.6" fill="${i?c:'#fff'}" stroke="${i?'#fff':'#9aa3b2'}" stroke-width="1.5"/>`;
   if(i)g+=`<text x="${f(X(i))}" y="${f(Y(p.bal)+(p.pl>=0?-8:14))}" text-anchor="middle" style="fill:${c};font-size:7.8px;font-weight:700">${usd0(p.pl,1)}</text>`;
   g+=`<text x="${f(X(i))}" y="${H0}" text-anchor="middle" style="fill:#7b8496;font-size:8.5px">${p.lab}</text>`});
- return `<div class="card"><div class="ct">잔액 변화<small>${tr.length?'최근 '+Math.min(n-1,9)+'일':'기록 없음'}</small><span style="margin-left:auto;font-size:15px" class="${cls(bal-base)}">${usd(bal)}</span></div><svg viewBox="0 0 ${W} ${H}" style="width:100%;display:block">${g}</svg></div>`}
+ return `<div class="card"><div class="ct">잔액 변화<small>${tr.length?'최근 '+Math.min(n-1,9)+'일':'기록 없음'} · 시작 ${usd0(base)}</small><span style="margin-left:auto;font-size:15px" class="${cls(bal-base)}">${usd(bal)}</span></div><svg viewBox="0 0 ${W} ${H}" style="width:100%;display:block">${g}</svg></div>`}
 
 function journal(tr){
  const days={};tr.forEach(t=>{const d=sessD(t.en||t.ex);(days[d]=days[d]||[]).push(t)});
@@ -312,9 +319,7 @@ function accEdit(a){const isNew=!a||a=='*',o=isNew?{}:(C.acc[a]||{}),A=isNew?{n:
 
 /* ================= 클릭 ================= */
 document.addEventListener('click',e=>{const q=s=>e.target.closest(s);let el;
- if(el=q('#tabs button')){P=el.dataset.p;ACC=null;render();return}
- if(el=q('[data-a]')){ACC=el.dataset.a;render();return}
- if(q('#accset')){accEdit(ACC);return}
+ if(el=q('[data-col]')){P=el.dataset.p;ACC=el.dataset.acc}   // 누른 칸의 계좌로 맞춤
  if(el=q('[data-dn]')){const d=el.dataset.dn;noteEdit('d:'+P+':'+d,dLong(d)+' 일지');return}
  if(el=q('[data-t]')){tradeView(el.dataset.t);return}
  if(q('#madd')){moneyEdit(null);return}
