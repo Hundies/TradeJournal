@@ -174,7 +174,7 @@ function demo(){
 const DEMO_CFG={money:[{id:'dm1',p:'Prop',d:'2026-11-29',k:'in',a:340000,acc:'TDFYSL50247233622',m:'Select 50K'},{id:'dm2',p:'Prop',d:'2026-11-29',k:'in',a:340000,acc:'TDFYSL50663186576',m:'Select 50K'},{id:'dm3',p:'FX',d:'2026-12-07',k:'in',a:1000,acc:'8139236',m:''}]};
 
 /* ================= 상태 ================= */
-let P='Prop',ACC=null;
+let P='Prop',ACC=null;const LIQ={};
 const allT=()=>DEMO?demo():T;
 const mny=()=>DEMO?DEMO_CFG.money:C.money;
 const FIXED={'TDFYSL50247233622':{p:'Prop',st:['MNQ_R']},'TDFYSL50663186576':{p:'Prop',st:['MGC_R','MES_V']},'8139236':{p:'FX',n:'FX 묶음 9236',st:[]}};   // Tradeify 계좌 (닌자 계좌 이름 그대로) · IC FX 계좌 (FX_Journal EA가 보내는 계좌 번호)
@@ -216,7 +216,7 @@ function summary(tr){
   <div class="st"><div class="lb">거래당 평균</div><b class="${cls(s.avg)}">${s.n?usd(s.avg,1):'-'}</b></div>
   <div class="st"><div class="lb">승 / 패</div><b>${s.w} / ${s.n-s.w}</b></div>
   <div class="st"><div class="lb">30회 판정까지</div><b>${left?left+'회 남음':'판정 가능'}</b></div>
-  <div class="st"><div class="lb">${P=='Prop'?'청산선까지 여유':'최근 거래'}</div><b>${P=='Prop'&&one?usd0(A.dd+sa.sum):tr.length?dShort(sessD(tr[tr.length-1].en)):'-'}</b></div>
+  <div class="st"><div class="lb">${P=='Prop'?'청산선까지 여유':'최근 거래'}</div><b>${P=='Prop'&&one?usd0(LIQ[ACC]?LIQ[ACC].bal-LIQ[ACC].liq:A.dd+sa.sum):tr.length?dShort(sessD(tr[tr.length-1].en)):'-'}</b></div>
  </div></div>`}
 
 function stratTable(tr){
@@ -237,18 +237,24 @@ function chartCard(tr){
   accs.forEach(a=>last[a]='');
   Object.keys(days).sort().forEach(d=>{accs.forEach(a=>{const b0=snap(a,last[a],d);if(b0&&b0.day<d){per[a]=b0.balance;last[a]=b0.day}per[a]+=(da[d]&&da[d][a])||0;const b=snap(a,last[a],d);if(b&&b.day==d){per[a]=b.balance;last[a]=d}});bal=accs.reduce((s,a)=>s+per[a],0);pts.push({lab:dShort(d),bal,pl:bal-base})});
   if(pts.length>1){accs.forEach(a=>{const b=snap(a,last[a],'9999');if(b)per[a]=b.balance});bal=accs.reduce((s,a)=>s+per[a],0);const p=pts[pts.length-1];p.bal=bal;p.pl=bal-base}   // 마지막 거래 뒤 마감 잔고가 있으면 마지막 점에 반영
+ }else if(P=='FX'&&tr.some(t=>t.balance!=null)){   // 12-10: FX는 EA가 보내는 실제 계좌 잔고로
+  const f0=tr.find(t=>t.balance!=null);base=f0.balance-tr.filter(t=>t.ex<=f0.ex).reduce((a,t)=>a+t.pnl,0);bal=base;pts=[{lab:'시작',bal:base,pl:0}];
+  const dl={};tr.forEach(t=>{const d=sessD(t.en||t.ex);bal=t.balance!=null?t.balance:bal+t.pnl;dl[d]=bal});
+  Object.keys(dl).sort().forEach(d=>pts.push({lab:dShort(d),bal:dl[d],pl:dl[d]-base}));bal=pts[pts.length-1].bal;
  }else Object.keys(days).sort().forEach(d=>{bal+=days[d];pts.push({lab:dShort(d),bal,pl:bal-base})});
+ let liq=null;if(P=='Prop'){const dd=accOf(ACC).dd;let pk=base;liq=pts.map(p=>{pk=Math.max(pk,p.bal);return pk-dd});LIQ[ACC]={liq:liq[liq.length-1],bal}}   // 12-10: 청산선 = 그동안 최고 잔고 − 최대 손실 (따라 올라감)
  if(pts.length>10){const s0=pts[pts.length-10];pts=[{...s0,lab:'이전'},...pts.slice(-9)]}
  const n=pts.length,W=340,pl=24,pr=24,pt=22,PH=140,H0=pt+PH+16,H=H0+6,G='#14a34a',R='#e5484d';
- const all=pts.map(p=>p.bal).concat([base]);let mn=Math.min(...all),mx=Math.max(...all);if(mx==mn){mx+=100;mn-=100}const pd=(mx-mn)*.08;mn-=pd;mx+=pd;
+ const all=pts.map(p=>p.bal).concat([base],liq?liq.slice(-pts.length):[]);let mn=Math.min(...all),mx=Math.max(...all);if(mx==mn){mx+=100;mn-=100}const pd=(mx-mn)*.08;mn-=pd;mx+=pd;
  const X=i=>n==1?W/2:pl+i*(W-pl-pr)/(n-1),Y=v=>pt+(mx-v)*PH/(mx-mn),f=v=>v.toFixed(1);
  let g=`<line x1="0" x2="${W}" y1="${f(Y(base))}" y2="${f(Y(base))}" stroke="#cfd6e2" stroke-width="1" stroke-dasharray="4 3"/>`;   // 12-10: '시작 금액' 글자는 선과 겹쳐서 제목 옆으로 옮김
+ if(liq){const L=liq.slice(-n);let d='';L.forEach((v,i)=>{const x=f(X(i)),y=f(Y(v));d+=i?` L${x} ${f(Y(L[i-1]))} L${x} ${y}`:`M${n==1?0:x} ${y}`});d+=` L${W} ${f(Y(L[n-1]))}`;g+=`<path d="${d}" fill="none" stroke="#e5484d" stroke-width="1.2" stroke-dasharray="5 3" opacity=".75"/>`}
  pts.forEach((p,i)=>{if(i){const q=pts[i-1],c=(p.bal+q.bal)/2>=base?G:R;g+=`<line x1="${f(X(i-1))}" y1="${f(Y(q.bal))}" x2="${f(X(i))}" y2="${f(Y(p.bal))}" stroke="${c}" stroke-width="2.6" stroke-linecap="round"/>`}});
  pts.forEach((p,i)=>{const c=p.bal>=base?G:R;
   g+=`<circle cx="${f(X(i))}" cy="${f(Y(p.bal))}" r="3.6" fill="${i?c:'#fff'}" stroke="${i?'#fff':'#9aa3b2'}" stroke-width="1.5"/>`;
   if(i)g+=`<text x="${f(X(i))}" y="${f(Y(p.bal)+(p.pl>=0?-8:14))}" text-anchor="middle" style="fill:${c};font-size:7.8px;font-weight:700">${usd0(p.pl,1)}</text>`;
   g+=`<text x="${f(X(i))}" y="${H0}" text-anchor="middle" style="fill:#7b8496;font-size:8.5px">${p.lab}</text>`});
- return `<div class="card"><div class="ct">잔액 변화<small>${tr.length?'최근 '+Math.min(n-1,9)+'일':'기록 없음'} · 시작 ${usd0(base)}</small><span style="margin-left:auto;font-size:15px" class="${cls(bal-base)}">${usd(bal)}</span></div><svg viewBox="0 0 ${W} ${H}" style="width:100%;display:block">${g}</svg></div>`}
+ return `<div class="card"><div class="ct">잔액 변화<small>${tr.length?'최근 '+Math.min(n-1,9)+'일':'기록 없음'} · 시작 ${usd0(base)}${liq?` · <span style="color:#e5484d">청산선 ${usd0(liq[liq.length-1])}</span>`:''}</small><span style="margin-left:auto;font-size:15px" class="${cls(bal-base)}">${usd(bal)}</span></div><svg viewBox="0 0 ${W} ${H}" style="width:100%;display:block">${g}</svg></div>`}
 
 function journal(tr){
  const days={};tr.forEach(t=>{const d=sessD(t.en||t.ex);(days[d]=days[d]||[]).push(t)});
