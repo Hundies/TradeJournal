@@ -244,11 +244,13 @@ function chartCard(tr){
  }else Object.keys(days).sort().forEach(d=>{bal+=days[d];pts.push({lab:dShort(d),bal,pl:bal-base})});
  let liq=null;if(P=='Prop'){const dd=accOf(ACC).dd;let pk=base;liq=pts.map(p=>{pk=Math.max(pk,p.bal);return pk-dd});LIQ[ACC]={liq:liq[liq.length-1],bal}}   // 12-10: 청산선 = 그동안 최고 잔고 − 최대 손실 (따라 올라감)
  if(pts.length>10){const s0=pts[pts.length-10];pts=[{...s0,lab:'이전'},...pts.slice(-9)]}
- const n=pts.length,W=340,pl=24,pr=24,pt=22,PH=140,H0=pt+PH+16,H=H0+6,G='#14a34a',R='#e5484d';
+ const n=pts.length,W=340,pl=24,pr=liq?66:24,pt=22,PH=140,H0=pt+PH+16,H=H0+6,G='#14a34a',R='#e5484d';
  const all=pts.map(p=>p.bal).concat([base],liq?liq.slice(-pts.length):[]);let mn=Math.min(...all),mx=Math.max(...all);if(mx==mn){mx+=100;mn-=100}const pd=(mx-mn)*.08;mn-=pd;mx+=pd;
  const X=i=>n==1?W/2:pl+i*(W-pl-pr)/(n-1),Y=v=>pt+(mx-v)*PH/(mx-mn),f=v=>v.toFixed(1);
  let g=`<line x1="0" x2="${W}" y1="${f(Y(base))}" y2="${f(Y(base))}" stroke="#cfd6e2" stroke-width="1" stroke-dasharray="4 3"/>`;   // 12-10: '시작 금액' 글자는 선과 겹쳐서 제목 옆으로 옮김
- if(liq){const L=liq.slice(-n);let d='';L.forEach((v,i)=>{const x=f(X(i)),y=f(Y(v));d+=i?` L${x} ${f(Y(L[i-1]))} L${x} ${y}`:`M${n==1?0:x} ${y}`});d+=` L${W} ${f(Y(L[n-1]))}`;g+=`<path d="${d}" fill="none" stroke="#e5484d" stroke-width="1.2" stroke-dasharray="5 3" opacity=".75"/>`}
+ if(liq){const L=liq.slice(-n);let d='';L.forEach((v,i)=>{const x=f(X(i)),y=f(Y(v));d+=i?` L${x} ${f(Y(L[i-1]))} L${x} ${y}`:`M${n==1?0:x} ${y}`});d+=` L${W} ${f(Y(L[n-1]))}`;g+=`<path d="${d}" fill="none" stroke="#e5484d" stroke-width="1.2" stroke-dasharray="5 3" opacity=".75"/>`;
+  const lb=pts[n-1].bal,lq=L[n-1],xb=X(n-1)+16,y1=Y(lb),y2=Y(lq),ym=(y1+y2)/2,gap=lb-lq;   // 12-10: 마지막 잔고 ~ 청산선 사이 여유 금액
+  g+=`<path d="M${f(xb-3)} ${f(y1)} H${f(xb)} V${f(y2)} H${f(xb-3)}" fill="none" stroke="#9aa3b2" stroke-width="1"/><text x="${f(xb+4)}" y="${f(ym-2)}" style="fill:#7b8496;font-size:7px;paint-order:stroke;stroke:#fff;stroke-width:3px">여유</text><text x="${f(xb+4)}" y="${f(ym+8)}" style="fill:${gap>500?'#1b2333':'#e5484d'};font-size:8.5px;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:3px">${usd0(gap)}</text>`}
  pts.forEach((p,i)=>{if(i){const q=pts[i-1],c=(p.bal+q.bal)/2>=base?G:R;g+=`<line x1="${f(X(i-1))}" y1="${f(Y(q.bal))}" x2="${f(X(i))}" y2="${f(Y(p.bal))}" stroke="${c}" stroke-width="2.6" stroke-linecap="round"/>`}});
  pts.forEach((p,i)=>{const c=p.bal>=base?G:R;
   g+=`<circle cx="${f(X(i))}" cy="${f(Y(p.bal))}" r="3.6" fill="${i?c:'#fff'}" stroke="${i?'#fff':'#9aa3b2'}" stroke-width="1.5"/>`;
